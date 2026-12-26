@@ -1,0 +1,48 @@
+name: Demo
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Ветка, тег или SHA репозитория frontend
+        default: main
+  schedule:
+    - cron: '0 3 * * 1'
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          repository: Cringe-Driven-Development-Team/frontend
+          ref: ${{ inputs.ref || 'main' }}
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - run: bun install --frozen-lockfile
+      - run: bun run build:demo
+        env:
+          DEMO_BASEPATH: ''
+      - uses: actions/checkout@v5
+        with:
+          repository: Cringe-Driven-Development-Team/static
+          path: static-repo
+      - run: cp -R static-repo/static apps/client/dist-demo/static
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: apps/client/dist-demo
+      - id: deployment
+        uses: actions/deploy-pages@v5
